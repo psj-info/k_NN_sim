@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KNN 분류 알고리즘 시뮬레이터</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* gray-100 */
+        }
+        canvas {
+            border: 1px solid #d1d5db; /* gray-300 */
+            cursor: crosshair;
+            background-color: #ffffff; /* white */
+            border-radius: 0.5rem; /* rounded-lg */
+            display: block; /* Prevents extra space below canvas */
+        }
+        .control-panel {
+            background-color: #ffffff; /* white */
+            padding: 1.5rem; /* p-6 */
+            border-radius: 0.5rem; /* rounded-lg */
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); /* shadow-md */
+        }
+        .btn {
+            padding: 0.75rem 1rem; /* py-3 px-4 - slightly larger buttons */
+            border-radius: 0.375rem; /* rounded-md */
+            font-weight: 600; /* font-semibold */
+            transition: all 0.2s ease-in-out; /* Smooth transition for hover/active */
+            cursor: pointer;
+            text-align: center;
+            box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); /* shadow-sm */
+        }
+        .btn:active {
+             transform: translateY(1px); /* Add press effect */
+             box-shadow: none; /* Remove shadow on press */
+        }
+        .btn-blue { background-color: #3b82f6; color: white; } /* blue-500 */
+        .btn-blue:hover { background-color: #2563eb; } /* blue-600 */
+        .btn-red { background-color: #ef4444; color: white; } /* red-500 */
+        .btn-red:hover { background-color: #dc2626; } /* red-600 */
+        .btn-green { background-color: #22c55e; color: white; } /* green-500 */
+        .btn-green:hover { background-color: #16a34a; } /* green-600 */
+        .btn-gray { background-color: #6b7280; color: white; } /* gray-500 */
+        .btn-gray:hover { background-color: #4b5563; } /* gray-600 */
+        .btn-yellow { background-color: #eab308; color: white; } /* yellow-500 */
+        .btn-yellow:hover { background-color: #ca8a04; } /* yellow-600 */
+
+        /* Style for active mode button */
+        .btn.active-mode {
+            ring: 2px;
+            ring-offset-2;
+        }
+        .btn-blue.active-mode { ring-color: #3b82f6; }
+        .btn-red.active-mode { ring-color: #ef4444; }
+        .btn-yellow.active-mode { ring-color: #eab308; }
+
+
+        .input-label { display: block; margin-bottom: 0.5rem; font-weight: 500; color: #374151; } /* mb-2 font-medium gray-700 */
+        .input-field { width: 100%; padding: 0.75rem; border: 1px solid #d1d5db; border-radius: 0.375rem; margin-bottom: 1.5rem; font-size: 1rem; } /* p-3 gray-300 rounded-md mb-6 text-base */
+        .result-box { margin-top: 1.5rem; padding: 1rem; background-color: #eef2ff; border: 1px solid #c7d2fe; border-radius: 0.375rem; min-height: 120px; white-space: pre-wrap; word-wrap: break-word; font-size: 0.875rem; line-height: 1.5; color: #374151; } /* mt-6 p-4 indigo-50 indigo-200 rounded-md text-sm leading-relaxed gray-700 */
+
+        .point { /* Base style for points */
+            stroke-width: 1.5;
+        }
+        .point-a { fill: #60a5fa; stroke: #3b82f6; } /* blue-400 / blue-500 */
+        .point-b { fill: #f87171; stroke: #ef4444; } /* red-400 / red-500 */
+        .point-test { fill: #facc15; stroke: #eab308; stroke-width: 2.5;} /* yellow-400 / yellow-500 */
+        .neighbor-highlight {
+            stroke: #10b981; /* emerald-500 */
+            stroke-width: 3;
+            fill-opacity: 0.7;
+            stroke-dasharray: 4, 2; /* Dashed line for neighbors */
+        }
+        .canvas-container {
+             background-color: #ffffff; /* white */
+             padding: 1rem; /* p-4 */
+             border-radius: 0.5rem; /* rounded-lg */
+             box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); /* shadow-md */
+        }
+        .mode-indicator {
+            font-weight: 600; /* font-semibold */
+            padding: 0.25rem 0.5rem; /* py-1 px-2 */
+            border-radius: 0.25rem; /* rounded-sm */
+            background-color: #e5e7eb; /* gray-200 */
+            color: #4b5563; /* gray-600 */
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-8">
+
+        <div class="md:col-span-1 control-panel order-2 md:order-1">
+            <h2 class="text-2xl font-bold mb-6 text-gray-800">KNN 시뮬레이터</h2>
+
+            <div id="knn-controls" class="mb-6">
+                <label for="k-value" class="input-label">K 값 (참조할 이웃 수):</label>
+                <input type="number" id="k-value" value="3" min="1" class="input-field" aria-describedby="k-help">
+                <p id="k-help" class="text-xs text-gray-500 -mt-4 mb-4">분류에 사용할 가장 가까운 이웃의 개수입니다.</p>
+            </div>
+
+            <div class="mb-6">
+                <p class="input-label mb-3">데이터 추가 모드:</p>
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                     <button id="add-a-btn" class="btn btn-blue">클래스 A 추가</button>
+                     <button id="add-b-btn" class="btn btn-red">클래스 B 추가</button>
+                </div>
+                 <button id="add-test-btn" class="btn btn-yellow w-full">테스트 데이터 추가</button>
+            </div>
+
+
+            <div class="flex flex-col space-y-3">
+                <button id="classify-btn" class="btn btn-green">KNN 분류 실행</button>
+                <button id="reset-btn" class="btn btn-gray">전체 초기화</button>
+            </div>
+
+            <div class="result-box" id="result-display">
+                캔버스에 데이터를 추가하고 'KNN 분류 실행' 버튼을 누르세요.
+            </div>
+        </div>
+
+        <div class="md:col-span-2 canvas-container order-1 md:order-2">
+             <p class="text-sm text-gray-600 mb-3 text-center">
+                 캔버스를 클릭하여 데이터를 추가하세요. (현재 모드: <span id="current-mode" class="mode-indicator">없음</span>)
+             </p>
+            <canvas id="simulation-canvas" width="600" height="500"></canvas>
+        </div>
+
+    </div>
+
+    <script>
+        const canvas = document.getElementById('simulation-canvas');
+        const ctx = canvas.getContext('2d');
+        const kValueInput = document.getElementById('k-value');
+        const addABtn = document.getElementById('add-a-btn');
+        const addBBtn = document.getElementById('add-b-btn');
+        const addTestBtn = document.getElementById('add-test-btn');
+        const classifyBtn = document.getElementById('classify-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const resultDisplay = document.getElementById('result-display');
+        const currentModeSpan = document.getElementById('current-mode');
+
+        let points = []; // Stores {x, y, class} for training points
+        let testPoint = null; // Stores {x, y} for the test point
+        let currentMode = 'none'; // 'addA', 'addB', 'addTest'
+        let neighbors = []; // Stores the neighbors found by KNN
+
+        // --- Canvas Drawing ---
+
+        function drawPoint(point, type = 'data', isNeighbor = false) {
+            ctx.beginPath();
+            ctx.arc(point.x, point.y, 6, 0, Math.PI * 2); // Slightly larger points
+            ctx.lineWidth = 1.5; // Default line width
+            ctx.setLineDash([]); // Default solid line
+            ctx.fillStyle = '#ffffff'; // Default fill
+            ctx.strokeStyle = '#000000'; // Default stroke
+
+            // Apply base class styles
+            if (type === 'test') {
+                ctx.fillStyle = '#facc15'; // yellow-400
+                ctx.strokeStyle = '#eab308'; // yellow-500
+                ctx.lineWidth = 2.5;
+            } else if (point.class === 'A') {
+                ctx.fillStyle = '#60a5fa'; // blue-400
+                ctx.strokeStyle = '#3b82f6'; // blue-500
+            } else if (point.class === 'B') {
+                ctx.fillStyle = '#f87171'; // red-400
+                ctx.strokeStyle = '#ef4444'; // red-500
+            }
+
+            // Apply neighbor highlight if applicable
+            if (isNeighbor) {
+                 ctx.strokeStyle = '#10b981'; // emerald-500
+                 ctx.lineWidth = 3;
+                 ctx.setLineDash([4, 2]); // Dashed line for neighbors
+                 ctx.globalAlpha = 0.8; // Make neighbors slightly transparent
+            } else {
+                 ctx.globalAlpha = 1.0; // Reset transparency
+            }
+
+            ctx.fill();
+            ctx.stroke();
+            ctx.setLineDash([]); // Reset line dash
+            ctx.lineWidth = 1.5; // Reset line width
+            ctx.globalAlpha = 1.0; // Reset transparency
+        }
+
+        function redrawCanvas() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw training points
+            points.forEach(p => {
+                // Check if this point is among the neighbors
+                const isNeighbor = neighbors.some(n => n.point === p);
+                drawPoint(p, 'data', isNeighbor);
+            });
+
+            // Draw test point
+            if (testPoint) {
+                drawPoint(testPoint, 'test', false); // Test point is never a neighbor of itself in this context
+            }
+        }
+
+        // --- Mode Setting ---
+        function setMode(mode) {
+            currentMode = mode;
+            const buttons = [addABtn, addBBtn, addTestBtn];
+            const modes = ['addA', 'addB', 'addTest'];
+            const activeClasses = ['active-mode', 'btn-blue', 'btn-red', 'btn-yellow']; // Base classes to check
+
+            buttons.forEach(btn => {
+                // Remove all potential active mode classes first
+                btn.classList.remove('active-mode', 'ring-2', 'ring-offset-2', 'ring-blue-500', 'ring-red-500', 'ring-yellow-500');
+            });
+
+            let modeText = '없음';
+            let activeColorClass = '';
+
+            if (mode === 'addA') {
+                modeText = '클래스 A 추가';
+                addABtn.classList.add('active-mode', 'ring-2', 'ring-offset-2', 'ring-blue-500');
+            } else if (mode === 'addB') {
+                modeText = '클래스 B 추가';
+                addBBtn.classList.add('active-mode', 'ring-2', 'ring-offset-2', 'ring-red-500');
+            } else if (mode === 'addTest') {
+                modeText = '테스트 데이터 추가';
+                addTestBtn.classList.add('active-mode', 'ring-2', 'ring-offset-2', 'ring-yellow-500');
+            }
+
+            currentModeSpan.textContent = modeText;
+            currentModeSpan.className = `mode-indicator ${activeColorClass}`; // Update indicator style
+
+
+            // Clear previous KNN neighbors when mode changes
+            neighbors = [];
+            resultDisplay.textContent = '결과가 여기에 표시됩니다.';
+            redrawCanvas(); // Redraw to remove neighbor highlights if any
+        }
+
+        // --- KNN Logic ---
+        function calculateDistance(p1, p2) {
+            // Euclidean distance
+            return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2));
+        }
+
+        function findNearestNeighbors(currentTestPoint, k) {
+            if (!currentTestPoint || points.length === 0) {
+                return [];
+            }
+
+            const distances = points.map(p => ({
+                point: p,
+                distance: calculateDistance(currentTestPoint, p)
+            }));
+
+            distances.sort((a, b) => a.distance - b.distance);
+
+            return distances.slice(0, k); // Return the k nearest neighbors
+        }
+
+        function predictKnnClassification(currentNeighbors) {
+             const k = currentNeighbors.length; // Actual number of neighbors used
+            if (k === 0) {
+                return { prediction: '알 수 없음 (데이터 부족)', details: '분류를 위해 최소 1개의 학습 데이터가 필요합니다.' };
+            }
+
+            const votes = { 'A': 0, 'B': 0 };
+            currentNeighbors.forEach(n => {
+                votes[n.point.class]++;
+            });
+
+            const totalVotes = votes['A'] + votes['B']; // Should be equal to k
+            const percentA = totalVotes > 0 ? ((votes['A'] / totalVotes) * 100).toFixed(1) : 0;
+            const percentB = totalVotes > 0 ? ((votes['B'] / totalVotes) * 100).toFixed(1) : 0;
+
+            let prediction;
+            let tieInfo = '';
+            // Simple majority vote
+            if (votes['A'] > votes['B']) {
+                prediction = '클래스 A';
+            } else if (votes['B'] > votes['A']) {
+                prediction = '클래스 B';
+            } else {
+                // Handle ties: return the class of the absolute nearest neighbor
+                 prediction = `동점! (가장 가까운 이웃 기준)`;
+                 // Ensure neighbors array is not empty before accessing index 0
+                 if (currentNeighbors.length > 0) {
+                    tieInfo = `\n가장 가까운 이웃(${currentNeighbors[0].point.class})에 따라 최종 분류: 클래스 ${currentNeighbors[0].point.class}`;
+                    prediction = `클래스 ${currentNeighbors[0].point.class}`; // Overwrite prediction in case of tie
+                 } else {
+                     tieInfo = '\n동점이지만 이웃 정보가 없습니다.'; // Should not happen if k > 0
+                 }
+            }
+
+             // Format the result string with counts and percentages
+             const details = `K=${k}개의 가장 가까운 이웃 분석:\n` +
+                             ` - 클래스 A: ${votes['A']}개 (${percentA}%)\n` +
+                             ` - 클래스 B: ${votes['B']}개 (${percentB}%)` + tieInfo;
+
+             return { prediction, details };
+        }
+
+
+        // --- Event Listeners ---
+
+        canvas.addEventListener('click', (event) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+
+             // Prevent adding points outside the canvas boundary
+             if (x < 0 || x > canvas.width || y < 0 || y > canvas.height) {
+                 return;
+             }
+
+            if (currentMode === 'addA' || currentMode === 'addB') {
+                points.push({ x, y, class: currentMode === 'addA' ? 'A' : 'B' });
+                neighbors = []; // Clear previous neighbors
+                resultDisplay.textContent = '데이터가 추가되었습니다. 분류를 실행하세요.';
+                redrawCanvas();
+            } else if (currentMode === 'addTest') {
+                testPoint = { x, y };
+                neighbors = []; // Clear previous neighbors
+                resultDisplay.textContent = '테스트 데이터 위치 지정됨. 분류 실행 버튼을 누르세요.';
+                redrawCanvas();
+                // Optional: Switch back to 'none' mode after placing test point
+                // setMode('none');
+            }
+        });
+
+        addABtn.addEventListener('click', () => setMode('addA'));
+        addBBtn.addEventListener('click', () => setMode('addB'));
+        addTestBtn.addEventListener('click', () => setMode('addTest'));
+
+        classifyBtn.addEventListener('click', () => {
+            resultDisplay.textContent = ''; // Clear previous results first
+
+            if (!testPoint) {
+                resultDisplay.textContent = '⚠️ 오류: 테스트 데이터를 먼저 캔버스에 추가하세요.';
+                return;
+            }
+             if (points.length === 0) {
+                 resultDisplay.textContent = '⚠️ 오류: 학습 데이터가 없습니다. 클래스 A 또는 B 데이터를 추가하세요.';
+                 return;
+             }
+
+            const k = parseInt(kValueInput.value, 10);
+            if (isNaN(k) || k < 1) {
+                resultDisplay.textContent = '⚠️ 오류: K 값은 1 이상의 유효한 숫자여야 합니다.';
+                return;
+            }
+
+            let actualK = k;
+            let warningMsg = '';
+             if (k > points.length) {
+                warningMsg = `ℹ️ 정보: K(${k})가 데이터 수(${points.length})보다 큽니다. 사용 가능한 모든 ${points.length}개의 이웃을 사용합니다.\n\n`;
+                actualK = points.length; // Use all points if K is too large
+             }
+
+            neighbors = findNearestNeighbors(testPoint, actualK);
+            const { prediction, details } = predictKnnClassification(neighbors);
+
+            // Display results
+            resultDisplay.innerHTML = warningMsg + // Use innerHTML to allow bold tags
+                                      `📊 <strong>KNN 예측 결과: ${prediction}</strong>\n` +
+                                      `--------------------\n` +
+                                      `${details}`;
+
+            redrawCanvas(); // Redraw to highlight neighbors
+        });
+
+        resetBtn.addEventListener('click', () => {
+            points = [];
+            testPoint = null;
+            neighbors = [];
+            setMode('none'); // Reset mode
+            kValueInput.value = '3'; // Reset K
+            resultDisplay.textContent = '모든 데이터와 설정이 초기화되었습니다. 새로 시작하세요.';
+            redrawCanvas();
+        });
+
+        // --- Canvas Resizing ---
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            // Make canvas responsive, maintain aspect ratio (e.g., 6:5)
+            const containerWidth = container.clientWidth;
+            canvas.width = containerWidth;
+            canvas.height = (containerWidth * 5) / 6; // Maintain 6:5 ratio
+            redrawCanvas(); // Redraw everything after resize
+        }
+
+        // Initial setup
+        window.addEventListener('resize', resizeCanvas); // Add resize listener
+        setMode('none'); // Start with no mode selected
+        resizeCanvas(); // Initial canvas size calculation and drawing
+
+    </script>
+
+</body>
+</html>
